@@ -11,7 +11,7 @@
   html,body{margin:0;height:100%;background:#2b2722;font-family:"Pretendard","Malgun Gothic",sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
   body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   .phone{position:relative;height:min(96vh,844px,calc(100vw*844/390));aspect-ratio:390/844;border-radius:28px;overflow:hidden;box-shadow:0 10px 40px #0008;touch-action:none;user-select:none;-webkit-user-select:none}
-  @media (max-width:520px){.phone{height:min(100vh,calc(100vw*844/390));height:min(100dvh,calc(100vw*844/390));border-radius:0;box-shadow:none}}
+  @media (max-width:520px){.phone{width:100vw;height:auto;border-radius:0;box-shadow:none}}
   canvas{display:block;width:100%;height:100%}
   /* UI is laid out in 390x844 design units and scaled to the phone */
   .ui{position:absolute;left:0;top:0;width:390px;height:844px;transform-origin:0 0;pointer-events:none}
@@ -134,7 +134,11 @@ const A=s=>(window.ASSETS&&ASSETS[s]?ASSETS[s].u:s);
 const L="../life/";
 
 // ======================= 수치 =======================
-const VW=390,VH=844,HDR=330,SURF_FEET=268;          // 지상 영역(고정) 높이와 손님 발 높이
+const VW=390,HDR=330,SURF_FEET=268;                   // 지상 영역(고정) 높이와 손님 발 높이
+// 폰에서는 실제 화면 비율 그대로 꽉 채우고(남는 세로는 지하가 더 보임), PC에서는 19.5:9 폰 틀로 보여 준다
+const mobile=()=>matchMedia("(max-width:520px)").matches;
+const calcVH=()=>mobile()?Math.max(620,Math.min(1000,Math.round(VW*innerHeight/innerWidth))):844;
+let VH=calcVH();
 const TH=Math.round(887*VW/1774);                     // 지하 한 층 높이
 const BED_Y=126,LADDER_X=30,SLOT_X=[110,168,226,284,342];
 const TYPES=[
@@ -158,7 +162,6 @@ const wMul=()=>1+0.25*(G.workerLv-1);
 const HP=[30,50,80,120];                               // 다 자란 버섯의 체력
 const RAC_DMG=10,MOLE_DMG=1;                           // 너구리 한 번 = 두더지 열 번: 내 캐릭터가 훨씬 세다
 const RAC_SWING=0.55;                                  // 너구리 망치질 속도(1보다 작을수록 빠름)
-const MAX_BUF=4;                                       // 미리 눌러 둘 수 있는 망치질 수
 const TAP_BOOST=0.15;                                  // 자라는 버섯을 톡 치면 15% 빨리
 const PATIENCE=25000;
 
@@ -178,9 +181,11 @@ const BOARD={x:88,w:60};
 const SAVE_KEY="mushTycoon.v5";
 
 const cv=document.getElementById("cv"),x=cv.getContext("2d");
-const dpr=Math.min(3,window.devicePixelRatio||1);cv.width=VW*dpr;cv.height=VH*dpr;
+const dpr=Math.min(3,window.devicePixelRatio||1);
 const ui=document.getElementById("ui"),phone=document.getElementById("phone");
-function fitUi(){ui.style.transform=`scale(${phone.clientWidth/VW})`}fitUi();addEventListener("resize",fitUi);
+function fitUi(){VH=calcVH();cv.width=VW*dpr;cv.height=VH*dpr;phone.style.aspectRatio=`${VW}/${VH}`;ui.style.height=VH+"px";
+  ui.style.transform=`scale(${phone.clientWidth/VW})`}
+fitUi();addEventListener("resize",()=>{fitUi();cam=Math.max(0,Math.min(camMax(),cam))});
 const $=id=>document.getElementById(id);
 const load=s=>new Promise((ok,no)=>{const i=new Image();
   i.onload=()=>{const m=window.ASSETS&&ASSETS[s];i.ow=m?m.w:i.naturalWidth;i.oh=m?m.h:i.naturalHeight;ok(i)};
@@ -270,8 +275,8 @@ function updAgent(a,dt){const m=a.rac?1:wMul();a.breath+=dt/500;
 // 다 자란 버섯을 누를 때마다 망치질 한 번을 맡긴다. 하던 일이 없으면 쉬던 것도 멈추고 바로 간다.
 function tapRipe(f,s){s.shake=120;
   const j=rac.job&&rac.job.s===s?rac.job:rq.find(j=>j.s===s);
-  if(j){j.hits=Math.min(MAX_BUF,j.hits+1);return}
-  rq.push({f,s,hits:1});
+  if(j)return;
+  rq.push({f,s,hits:Infinity});                        // 한 번 누르면 쓰러질 때까지 계속 친다
   if(!rac.job&&rac.state!=="climb"){rac.plan=[];if(rac.state==="walk")rac.state="idle";rac.mood=null;rac.moodT=0;think(rac)}}
 // 한 번 치기. 버섯이 쓰러지면 수확하고 false(더 칠 게 없음)
 function strike(j,dmg,big){const {f,s}=j;if(!ripe(f,s))return false;
